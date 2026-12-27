@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a discovery, speed, firewall, or UI issue in LanBeam
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the issue.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LanBeam Version / Tag
+      placeholder: "e.g. v1.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network Setup
+      options:
+        - Wired Ethernet Switch (100 Mbps / 1 Gbps+)
+        - Wi-Fi Router / Access Point
+        - Mixed Ethernet + Wi-Fi
+        - Active VPN / Corporate Network
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch LanBeam.exe on PC1 and PC2
+        2. ...

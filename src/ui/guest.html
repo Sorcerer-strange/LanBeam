@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>LanBeam Web Share</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .guest-wrap {
+      max-inline-size: 660px;
+      margin: 28px auto;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .guest-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-shell);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .guest-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--r-shell);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-card);
+    }
+  </style>
+</head>
+<body>
+  <main class="guest-wrap">
+    <div class="guest-banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9h14l-3.5-3.5M20 15H6l3.5 3.5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">LanBeam Web Share</h1>
+          <p class="brand-sub tabular" id="host-info">Connected on local network</p>
+        </div>
+      </div>
+      <a href="/download/LanBeam.exe" id="btn-dl-exe" class="btn btn-primary" style="text-decoration:none">
+        Download LanBeam.exe (1 Gbps+ App)
+      </a>
+    </div>
+
+    <section class="guest-card">
+      <h2 style="margin:0;font-size:1rem">Send Files to <span id="host-name">Host PC</span></h2>
+      <p class="panel-sub" style="margin:0">Files save directly to the host PC over your local Wi-Fi or Ethernet switch.</p>
+      <input type="file" id="guest-file-input" multiple>
+      <progress id="guest-prog" value="0" max="100" hidden></progress>
+      <div id="guest-upload-status" class="panel-sub tabular"></div>
+    </section>
+
+    <section class="guest-card">
+      <h2 style="margin:0;font-size:1rem">Send Message or Link</h2>
+      <div class="field">
+        <label for="guest-name">Your Name</label>
+        <input id="guest-name" type="text" value="Guest PC" maxlength="32">
+      </div>
+      <div class="field">
+        <label for="guest-msg">Message</label>
+        <textarea id="guest-msg" rows="2" placeholder="Type a message or paste a link..." style="padding:8px 10px;border:1px solid var(--border-control);border-radius:var(--r-control);font-family:inherit"></textarea>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button type="button" class="btn btn-primary" id="btn-guest-send">Send Message</button>
+        <span id="guest-msg-status" class="panel-sub"></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (async function () {
+      const hostNameEl = document.getElementById("host-name");
+      const hostInfoEl = document.getElementById("host-info");
+      const dlBtn = document.getElementById("btn-dl-exe");
+      try {
+        const res = await fetch("/guest/info");
+        const info = await res.json();
+        hostNameEl.textContent = info.name || "Host PC";
+        hostInfoEl.textContent = "Connected to " + (info.name || "Host PC") + (info.linkSpeedMbps ? " (" + info.linkSpeedMbps + " Mbps " + info.linkType + ")" : "");
+        if (!info.hasExe) dlBtn.hidden = true;
+      } catch (_) {}
+
+      const fileInput = document.getElementById("guest-file-input");
+      const prog = document.getElementById("guest-prog");
+      const status = document.getElementById("guest-upload-status");
+
+      fileInput.addEventListener("change", function () {
+        const files = fileInput.files;
+        if (!files || files.length === 0) return;
+        uploadNext(Array.from(files), 0);
+      });
+
+      function uploadNext(list, idx) {
+        if (idx >= list.length) {
+          status.textContent = "All " + list.length + " file(s) sent.";
+          prog.hidden = true;
+          return;
+        }
+        const f = list[idx];
+        prog.hidden = false;
+        prog.value = 0;
+        prog.max = Math.max(1, f.size);
+        status.textContent = "Sending " + f.name + "...";
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/guest/upload?filename=" + encodeURIComponent(f.name));
+        xhr.upload.onprogress = function (e) {
+          if (e.lengthComputable) prog.value = e.loaded;
+        };
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            uploadNext(list, idx + 1);
+          } else {
+            status.textContent = "Upload failed for " + f.name;
+          }
+        };
+        xhr.onerror = function () {
+          status.textContent = "Network error sending " + f.name;
+        };
+        xhr.send(f);
+      }
+
+      document.getElementById("btn-guest-send").addEventListener("click", async function () {
+        const name = document.getElementById("guest-name").value.trim() || "Guest";
+        const text = document.getElementById("guest-msg").value.trim();
+        const msgStatus = document.getElementById("guest-msg-status");
+        if (!text) return;
+        try {
+          const res = await fetch("/guest/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name, text: text })
+          });
+          if (!res.ok) throw new Error("Failed");
+          document.getElementById("guest-msg").value = "";
+          msgStatus.textContent = "Sent!";
+        } catch (e) {
+          msgStatus.textContent = "Could not send message.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
