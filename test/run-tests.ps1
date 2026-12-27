@@ -184,7 +184,15 @@ try {
   if (-not $fDone -or $fDone.Status -ne 'completed') { throw "Folder transfer failed: $($fDone.Status)" }
   Start-Sleep -Milliseconds 200
 
-  $r1 = [System.IO.File]::ReadAllText((Join-Path $pc2Save 'ProjectBundle\readme.txt'))
+  $expectedReadme = Join-Path $pc2Save 'ProjectBundle\readme.txt'
+  if (-not (Test-Path $expectedReadme)) {
+    $st2dbg = Api-Get $u2 '/api/state'
+    $filesDbg = (Get-ChildItem -Path $pc2Save -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName) -join '; '
+    $t1Json = $fDone | ConvertTo-Json -Depth 5 -Compress
+    $t2Json = ($st2dbg.transfers | Where-Object { $_.Id -eq $fJobId }) | ConvertTo-Json -Depth 5 -Compress
+    throw "Missing $expectedReadme | files=[$filesDbg] | t1=$t1Json | t2=$t2Json"
+  }
+  $r1 = [System.IO.File]::ReadAllText($expectedReadme)
   $r2 = [System.IO.File]::ReadAllText((Join-Path $pc2Save 'ProjectBundle\nested\deep\config.json'))
   $r3 = (Get-Item (Join-Path $pc2Save 'ProjectBundle\nested\deep\empty.dat')).Length
   if ($r1 -ne 'LanBeam folder root' -or $r2 -ne '{"speed":"1gbps"}' -or $r3 -ne 0) {
