@@ -426,13 +426,17 @@ namespace LanBeam
                 else if (Directory.Exists(raw))
                 {
                     var rootDi = new DirectoryInfo(raw);
+                    string baseDir = rootDi.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                     string rootFolderName = rootDi.Name;
-                    string[] subFiles = Directory.GetFiles(raw, "*", SearchOption.AllDirectories);
+                    string[] subFiles = Directory.GetFiles(baseDir, "*", SearchOption.AllDirectories);
                     for (int f = 0; f < subFiles.Length; f++)
                     {
                         var fi = new FileInfo(subFiles[f]);
-                        string rel = rootFolderName + Path.DirectorySeparatorChar +
-                                     subFiles[f].Substring(rootDi.FullName.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                        string fullFile = fi.FullName;
+                        string tail = fullFile.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase)
+                            ? fullFile.Substring(baseDir.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                            : fi.Name;
+                        string rel = rootFolderName + Path.DirectorySeparatorChar + tail;
                         items.Add(new TransferFileItem
                         {
                             Index = idx++,
