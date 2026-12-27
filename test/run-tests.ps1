@@ -38,22 +38,29 @@ function Api-Get($baseUrl, $path) {
 
 try {
   Write-Output "Starting 2 headless LanBeam.exe peers..."
+  $p1Err = Join-Path $work 'p1.err'
+  $p2Err = Join-Path $work 'p2.err'
   $p1 = Start-Process -FilePath $exe -ArgumentList @(
-    '--headless', '--port', '49720', '--discovery-port', '49721', '--data-port', '49722',
+    '--headless', '--port', '38720', '--discovery-port', '38721', '--data-port', '38722',
     '--name', 'Test-PC-One', '--config-dir', $pc1Cfg, '--save-dir', $pc1Save
-  ) -PassThru -WindowStyle Hidden
+  ) -PassThru -WindowStyle Hidden -RedirectStandardError $p1Err
 
   $p2 = Start-Process -FilePath $exe -ArgumentList @(
-    '--headless', '--port', '49820', '--discovery-port', '49821', '--data-port', '49822',
+    '--headless', '--port', '38820', '--discovery-port', '38821', '--data-port', '38822',
     '--name', 'Test-PC-Two', '--config-dir', $pc2Cfg, '--save-dir', $pc2Save
-  ) -PassThru -WindowStyle Hidden
+  ) -PassThru -WindowStyle Hidden -RedirectStandardError $p2Err
 
-  $u1 = 'http://127.0.0.1:49720'
-  $u2 = 'http://127.0.0.1:49820'
+  $u1 = 'http://127.0.0.1:38720'
+  $u2 = 'http://127.0.0.1:38820'
 
   # Wait for HTTP endpoints
   $ready = $false
   for ($i = 0; $i -lt 30; $i++) {
+    if ($p1.HasExited -or $p2.HasExited) {
+      $e1 = if (Test-Path $p1Err) { Get-Content $p1Err -Raw } else { '' }
+      $e2 = if (Test-Path $p2Err) { Get-Content $p2Err -Raw } else { '' }
+      throw "A peer exited early (p1=$($p1.HasExited):$e1 p2=$($p2.HasExited):$e2)"
+    }
     try {
       $null = Invoke-WebRequest -UseBasicParsing -Uri "$u1/peer/info" -TimeoutSec 2
       $null = Invoke-WebRequest -UseBasicParsing -Uri "$u2/peer/info" -TimeoutSec 2
@@ -89,7 +96,7 @@ try {
   Write-Output "[PASS] Local API token protection verified (403 without token)"
 
   # 3. Connect PC1 -> PC2 by IP
-  $conn = Api-Post $u1 $tok1 '/api/peer/connect' @{ ip = '127.0.0.1'; port = 49820 }
+  $conn = Api-Post $u1 $tok1 '/api/peer/connect' @{ ip = '127.0.0.1'; port = 38820 }
   $peer2Id = $conn.peer.Id
   if (-not $peer2Id -or $conn.peer.Name -ne 'Test-PC-Two') { throw "Peer connect failed" }
   Write-Output "[PASS] Peer connection PC1 -> PC2 verified ($peer2Id)"

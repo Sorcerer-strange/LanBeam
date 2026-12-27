@@ -262,7 +262,11 @@ namespace LanBeam
             }
             catch (Exception ex)
             {
-                if (!headless)
+                if (headless)
+                {
+                    Console.Error.WriteLine("LanBeam startup error: " + ex.ToString());
+                }
+                else
                 {
                     MessageBox.Show("LanBeam failed to start network services: " + ex.Message, "LanBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
